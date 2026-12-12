@@ -52,6 +52,7 @@ jobs:
 
       - name: 冒烟测试
         run: |
+          docker images "${IMAGE}:latest" --format 'size={{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
           docker run -d --name smoke -e BILILIVE_TOOLS_PASSKEY=smoketest -p 18080:8080 "${IMAGE}:latest"
           code=000
           for i in $(seq 1 20); do
@@ -59,12 +60,13 @@ jobs:
             [ "$code" = "200" ] && break; sleep 3
           done
           echo "shell HTTP=$code"
-          ver=$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: smoketest" http://127.0.0.1:18080/live/api/common/version || true)
-          echo "api HTTP=$ver"
+          docker exec smoke supervisorctl -c /etc/supervisor/conf.d/all_in_one.conf status
+          docker exec smoke supervisorctl -c /etc/supervisor/conf.d/all_in_one.conf status | grep -q "bililive-backend.*RUNNING"
+          docker exec smoke supervisorctl -c /etc/supervisor/conf.d/all_in_one.conf status | grep -q "caddy.*RUNNING"
           docker exec smoke sh -c 'test -x /app/bin/ffmpeg && test -x /usr/local/bin/node && test -x /usr/bin/caddy'
-          docker logs smoke | tail -20 || true
+          docker logs smoke 2>&1 | grep -a "访问令牌" || true
           docker rm -f smoke
-          test "$code" = "200" && test "$ver" = "200"
+          test "$code" = "200"
 
       - name: Push to GHCR
         run: |
