@@ -47,7 +47,7 @@ jobs:
           DOCKER_BUILDKIT: "1"
         run: |
           docker build --platform linux/arm64 \
-            -f Dockerfile.addon \
+            -f All_in_one-src/Dockerfile.addon \
             -t "${IMAGE}:latest" \
             -t "${IMAGE}:sha-${GITHUB_SHA::7}" \
             All_in_one-src
