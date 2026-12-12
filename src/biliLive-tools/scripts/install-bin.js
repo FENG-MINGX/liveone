@@ -60,7 +60,7 @@ async function downloadFile(url, desc, options = {}) {
  */
 async function downloadMesio() {
   // https://github.com/hua0512/rust-srec
-  const version = "mesio-v0.5.0";
+  const version = "mesio-v0.9.1";
   const mesioAssets = {
     "win32-x64": "mesio-x86_64-pc-windows-msvc.exe",
     "darwin-arm64": "mesio-aarch64-apple-darwin",
@@ -191,7 +191,12 @@ async function downloadBaseBinary() {
 
 async function downloadBin() {
   await downloadBaseBinary();
-  await downloadMesio();
+  // mesio 为可选录制组件；上游资源偶有缺失，失败不应阻断整体构建
+  try {
+    await downloadMesio();
+  } catch (e) {
+    console.warn("mesio 下载失败（可选组件，已跳过）:", e && e.message);
+  }
   await downloadBililiveRecorder();
   await downloadAudioWaveform();
   await downloadDanmakuFactory();
