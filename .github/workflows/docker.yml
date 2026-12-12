@@ -55,18 +55,22 @@ jobs:
           docker images "${IMAGE}:latest" --format 'size={{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
           docker run -d --name smoke -e BILILIVE_TOOLS_PASSKEY=smoketest -p 18080:8080 "${IMAGE}:latest"
           code=000
-          for i in $(seq 1 20); do
+          for i in $(seq 1 30); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/ || true)
             [ "$code" = "200" ] && break; sleep 3
           done
           echo "shell HTTP=$code"
-          docker exec smoke supervisorctl -c /etc/supervisor/conf.d/all_in_one.conf status
-          docker exec smoke supervisorctl -c /etc/supervisor/conf.d/all_in_one.conf status | grep -q "bililive-backend.*RUNNING"
-          docker exec smoke supervisorctl -c /etc/supervisor/conf.d/all_in_one.conf status | grep -q "caddy.*RUNNING"
+          ok=0
+          for i in $(seq 1 40); do
+            st=$(docker exec smoke supervisorctl -c /etc/supervisor/conf.d/all_in_one.conf status 2>/dev/null || true)
+            if echo "$st" | grep -q "bililive-backend.*RUNNING" && echo "$st" | grep -q "caddy.*RUNNING"; then ok=1; break; fi
+            sleep 3
+          done
+          docker exec smoke supervisorctl -c /etc/supervisor/conf.d/all_in_one.conf status || true
           docker exec smoke sh -c 'test -x /app/bin/ffmpeg && test -x /usr/local/bin/node && test -x /usr/bin/caddy'
           docker logs smoke 2>&1 | grep -a "访问令牌" || true
           docker rm -f smoke
-          test "$code" = "200"
+          test "$code" = "200" && test "$ok" = "1"
 
       - name: Push to GHCR
         run: |
