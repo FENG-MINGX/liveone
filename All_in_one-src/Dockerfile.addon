@@ -36,19 +36,15 @@ COPY entrypoint.sh /all_in_one_entrypoint.sh
 RUN chmod +x /all_in_one_entrypoint.sh
 
 
-# ---- 精简镜像：清理运行时不需要的内容 ----
+# ---- 精简镜像：清理运行时不需要的内容（缓存/工具链/头文件/静态库/npm/未用录制器）----
 RUN set -eux; \
-    # 构建缓存
-    rm -rf /root/.npm /root/.cache /root/.pnpm-store /root/.local /root/.yarn /tmp/* 2>/dev/null || true; \
-    # 编译工具链 / 开发头文件 / git / 文档 / 本地化 / apt keyring（运行时均不需要）
-    rm -rf /usr/include /usr/lib/gcc /usr/lib/git-core /usr/share/doc /usr/share/man /usr/share/locale /usr/share/keyrings/debian-keyring.gpg 2>/dev/null || true; \
-    # 静态库（*.a）
-    find /usr/lib /usr/local/lib -name '*.a' -type f -delete 2>/dev/null || true; \
-    # 运行期不需要 npm/npx
-    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx 2>/dev/null || true; \
-    # 本项目不使用的录制器/工具（BililiveRecorder、mesio、audiowaveform deb、调试符号）
-    rm -f /app/bin/BililiveRecorder* /app/bin/*.pdb /app/bin/mesio /app/bin/audiowaveform* /app/bin/System.Reactive.xml 2>/dev/null || true; \
-    du -sh /app/bin /usr 2>/dev/null || true
+    rm -rf /root/.npm /root/.cache /root/.pnpm-store /root/.local /root/.yarn; \
+    rm -rf /tmp/*; \
+    rm -rf /usr/include /usr/lib/gcc /usr/lib/git-core /usr/share/doc /usr/share/man /usr/share/locale /usr/share/keyrings/debian-keyring.gpg; \
+    find /usr/lib /usr/local/lib -name '*.a' -type f -delete; \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx; \
+    rm -f /app/bin/BililiveRecorder* /app/bin/*.pdb /app/bin/mesio /app/bin/audiowaveform* /app/bin/System.Reactive.xml; \
+    du -sh /app/bin /usr || true
 
 EXPOSE 8080
 
