@@ -1,52 +1,35 @@
 # syntax=docker/dockerfile:1.7
 # =============================================================================
-# All_in_one (源码版) —— 叠加层
-# 底座 all-in-one-bililive:local 由 build.sh 第一步用【上游官方 Dockerfile】
-#   从 src/biliLive-tools 源码构建（含我们的功能裁剪），可靠、不重造轮子。
-# 本文件在其上叠加：
-#   - supervisor 托管进程 + 单端口 Caddy 网关 + 统一入口外壳
+# All_in_one 叠加层（精简版）
+#   阶段 full    ：以源码构建出的 biliLive 全栈镜像为底座，先去掉不用的自带二进制
+#   阶段 runtime ：干净的 debian:bookworm-slim，只拷贝运行所需内容（node/caddy/后端/外壳/bin）
 # =============================================================================
-
-
-
-# 以源码构建出的 biliLive 全栈镜像为底座
-FROM all-in-one-bililive:local
-
+FROM all-in-one-bililive:local AS full
 USER root
+# 去掉本项目不使用的自带录制器/工具（BililiveRecorder、mesio、audiowaveform deb、调试符号）
+RUN rm -f /app/bin/BililiveRecorder* /app/bin/*.pdb /app/bin/mesio /app/bin/audiowaveform* /app/bin/System.Reactive.xml
 
+# ---------------- 精简运行阶段 ----------------
+FROM debian:bookworm-slim AS runtime
+ENV NODE_ENV=production
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends supervisor \
+    && apt-get install -y --no-install-recommends supervisor ca-certificates tzdata libstdc++6 gosu \
     && rm -rf /var/lib/apt/lists/*
 
+COPY --from=full /app /app
+COPY --from=full /usr/local/bin/node /usr/local/bin/node
+COPY --from=full /usr/bin/caddy /usr/bin/caddy
 
-
-# ffmpeg/ffprobe：底座自带 /app/bin，软链到 PATH 供各处调用
-RUN set -e; \
-    [ -x /app/bin/ffmpeg ]  && ln -sf /app/bin/ffmpeg  /usr/local/bin/ffmpeg  || true; \
-    [ -x /app/bin/ffprobe ] && ln -sf /app/bin/ffprobe /usr/local/bin/ffprobe || true; \
-    if ! command -v ffmpeg >/dev/null 2>&1; then \
-        apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*; \
-    fi
-
-RUN mkdir -p /app/data/logs /app/video /media
 COPY shell /app/shell
 COPY caddy/Caddyfile /etc/caddy/Caddyfile
 COPY supervisord.conf /etc/supervisor/conf.d/all_in_one.conf
 COPY entrypoint.sh /all_in_one_entrypoint.sh
-RUN chmod +x /all_in_one_entrypoint.sh
 
-
-# ---- 精简镜像：清理运行时不需要的内容（缓存/工具链/头文件/静态库/npm/未用录制器）----
-RUN set -eux; \
-    rm -rf /root/.npm /root/.cache /root/.pnpm-store /root/.local /root/.yarn; \
-    rm -rf /tmp/*; \
-    rm -rf /usr/include /usr/lib/gcc /usr/lib/git-core /usr/share/doc /usr/share/man /usr/share/locale /usr/share/keyrings/debian-keyring.gpg; \
-    find /usr/lib /usr/local/lib -name '*.a' -type f -delete; \
-    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx; \
-    rm -f /app/bin/BililiveRecorder* /app/bin/*.pdb /app/bin/mesio /app/bin/audiowaveform* /app/bin/System.Reactive.xml; \
-    du -sh /app/bin /usr || true
+RUN chmod +x /all_in_one_entrypoint.sh \
+    && ln -sf /app/bin/ffmpeg /usr/local/bin/ffmpeg \
+    && ln -sf /app/bin/ffprobe /usr/local/bin/ffprobe \
+    && mkdir -p /app/data/logs /app/video /media
 
 EXPOSE 8080
-
 ENTRYPOINT ["/all_in_one_entrypoint.sh"]
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/all_in_one.conf", "-n"]

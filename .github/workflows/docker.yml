@@ -50,6 +50,22 @@ jobs:
             -t "${IMAGE}:sha-${GITHUB_SHA::7}" \
             All_in_one-src
 
+      - name: 冒烟测试
+        run: |
+          docker run -d --name smoke -e BILILIVE_TOOLS_PASSKEY=smoketest -p 18080:8080 "${IMAGE}:latest"
+          code=000
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/ || true)
+            [ "$code" = "200" ] && break; sleep 3
+          done
+          echo "shell HTTP=$code"
+          ver=$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: smoketest" http://127.0.0.1:18080/live/api/common/version || true)
+          echo "api HTTP=$ver"
+          docker exec smoke sh -c 'test -x /app/bin/ffmpeg && test -x /usr/local/bin/node && test -x /usr/bin/caddy'
+          docker logs smoke | tail -20 || true
+          docker rm -f smoke
+          test "$code" = "200" && test "$ver" = "200"
+
       - name: Push to GHCR
         run: |
           docker push "${IMAGE}:latest"
