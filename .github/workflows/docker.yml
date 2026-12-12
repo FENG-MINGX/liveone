@@ -18,15 +18,13 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # 仓库公开后可用 GitHub 原生 arm64 runner，无需 QEMU 模拟，构建快很多
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
-
-      # 注册 QEMU，使 x86 runner 能构建 arm64 镜像（你的 NAS 是 ARM64）
-      - uses: docker/setup-qemu-action@v3
 
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
