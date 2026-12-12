@@ -1,0 +1,41 @@
+{
+  "name": "@biliLive-tools/types",
+  "version": "4.2.0",
+  "type": "module",
+  "description": "",
+  "main": "./lib/index.js",
+  "author": "renmu123",
+  "license": "GPL-3.0",
+  "homepage": "https://github.com/renmu123/biliLive-tools",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/renmu123/biliLive-tools",
+    "directory": "packages/types"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "default": "./lib/index.js"
+    },
+    "./*.js": {
+      "types": "./src/*.ts",
+      "development": "./src/*.ts",
+      "default": "./lib/*.js"
+    }
+  },
+  "dependencies": {
+    "arktype": "^2.1.2"
+  },
+  "devDependencies": {
+    "@renmu/bili-api": "2.15.2"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc -w",
+    "start:dev": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json --composite false",
+    "test": "vitest run"
+  },
+  "keywords": []
+}

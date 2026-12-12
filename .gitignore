@@ -1,0 +1,25 @@
+# 依赖与构建产物
+node_modules/
+**/node_modules/
+packages/*/lib/
+packages/*/dist/
+packages/app/out/
+*.tsbuildinfo
+.turbo/
+
+# 本地环境与运行数据
+.env
+All_in_one-src/.env
+All_in_one-src/data/
+All_in_one-src/video/
+All_in_one-src/media/
+All_in_one-src/bili-sync-config*/
+
+# 敏感
+.ssh/
+*.pem
+*.key
+
+# 系统
+.DS_Store
+Thumbs.db

@@ -1,0 +1,21 @@
+# All_in_one（源码版）—— 单容器 / 单端口 / 统一入口
+# 镜像由 build.sh 两步构建（先源码构建 biliLive 全栈，再叠加 bili-sync + 网关）
+services:
+  all-in-one:
+    image: all-in-one:latest
+    container_name: all-in-one
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - ./data:/app/data
+      - ./video:/app/video
+      - ./media:/media
+    environment:
+      - BILILIVE_TOOLS_PASSKEY=${BILILIVE_TOOLS_PASSKEY:-changeme}
+      - BILILIVE_TOOLS_BILIKEY=${BILILIVE_TOOLS_BILIKEY:-changeme}
+      - BILILIVE_TOOLS_DELETE_DIRS=/app/video,/media
+      - TZ=Asia/Shanghai
+      - PUID=${PUID:-0}
+      - PGID=${PGID:-0}
+      - UMASK=${UMASK:-022}

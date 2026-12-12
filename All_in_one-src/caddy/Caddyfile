@@ -1,0 +1,64 @@
+# All_in_one 单端口统一路由
+# 对外只开 8080；内部：
+#   bili-sync 后端   127.0.0.1:12345  (API 走绝对路径 /api)
+#   biliLive  后端   127.0.0.1:18010  (API 由前端指到 /live/api)
+#   biliLive  前端   静态 /app/public
+#   bili-sync 前端   静态 /app/bilisync-web (已按 /sync 基路径重编)
+#   shell 入口页     静态 /app/shell
+
+{
+	auto_https off
+}
+
+:8080 {
+	encode gzip
+
+	# 访问日志（随数据卷持久化，10MiB 轮转保留5份，便于排查接口404/500）
+	log {
+		output file /app/data/logs/caddy-access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+
+
+	# biliLive 后端接口：前端请求 /live/api/xxx，后端路由无 /api 前缀（与官方一致），
+	# 因此这里剥掉 /live/api，转发为 /xxx 给后端
+	handle /live/api/* {
+		uri strip_prefix /live/api
+		reverse_proxy 127.0.0.1:18010
+	}
+
+	# 已下线的 bili-sync 路由（明确 404，不再落到外壳）
+	handle /api/* {
+		respond 404
+	}
+	handle_path /sync/* {
+		respond 404
+	}
+
+	# 兜底：若 biliLive 前端资源是绝对路径 /assets/*，也指向其静态目录
+	handle /assets/* {
+		root * /app/public
+		header Cache-Control "no-cache"
+		file_server
+	}
+
+	# biliLive 前端（hash 路由，相对资源）
+	handle_path /live/* {
+		root * /app/public
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+
+	# 统一入口页
+	handle {
+		root * /app/shell
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
