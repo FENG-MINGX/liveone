@@ -2,7 +2,7 @@
 # 镜像由 build.sh 两步构建（先源码构建 biliLive 全栈，再叠加 bili-sync + 网关）
 services:
   all-in-one:
-    image: all-in-one:latest
+    image: ${LIVEONE_IMAGE:-ghcr.io/feng-mingx/liveone:latest}
     container_name: all-in-one
     restart: unless-stopped
     ports:

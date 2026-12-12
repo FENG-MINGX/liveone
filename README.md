@@ -50,3 +50,32 @@ src/biliLive-tools/      # 本项目修改过的 biliLive-tools 源码（录制/
 - `src/biliLive-tools/` 是 [renmu123/biliLive-tools](https://github.com/renmu123/biliLive-tools) 的修改版，遵循其原始许可；本项目在其上做了裁剪（录制裁到斗鱼/虎牙/抖音）与功能增强。
 - 建议仅内网使用；对外暴露请自行加 HTTPS / 反向代理。
 - B站 订阅下载需在系统内扫码登录 B站 账号；公开视频可匿名下载（最高 480P，登录后更高）。
+
+## 从镜像仓库部署（推荐）
+
+镜像由 GitHub Actions 自动构建（linux/arm64）并推送到 GHCR：
+
+```
+ghcr.io/feng-mingx/liveone:latest
+```
+
+前提（二选一）：
+- 在 GitHub 仓库 → Packages → 把 `liveone` 包可见性设为 **public**（这样 NAS 免登录拉取）；
+- 或私有包时先登录：`echo <你的PAT> | docker login ghcr.io -u FENG-MINGX --password-stdin`
+
+NAS 上部署：
+
+```bash
+# 准备目录（compose 会挂载 data/video/media）
+cd All_in_one-src
+cp .env.example .env
+docker compose pull
+docker compose up -d
+```
+
+取访问令牌：`docker logs all-in-one 2>&1 | grep '访问令牌 Access Token'`
+
+说明：
+- 镜像为 **linux/arm64**（适配 ARM NAS，如绿联/群晖 ARM 机型）。x86 机器需自行 `bash build.sh` 本地构建。
+- CI 使用 QEMU 模拟 arm64，首次构建较慢（约 20–40 分钟），之后有缓存会快一些。
+- 若想改用别的镜像地址，设置环境变量 `LIVEONE_IMAGE` 即可（compose 已支持）。

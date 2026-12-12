@@ -1,0 +1,64 @@
+name: Build and Push Image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "All_in_one-src/**"
+      - "src/biliLive-tools/**"
+      - ".github/workflows/docker.yml"
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/feng-mingx/liveone
+
+concurrency:
+  group: build-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # 注册 QEMU，使 x86 runner 能构建 arm64 镜像（你的 NAS 是 ARM64）
+      - uses: docker/setup-qemu-action@v3
+
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build biliLive fullstack (arm64)
+        env:
+          DOCKER_BUILDKIT: "1"
+        run: |
+          docker build --platform linux/arm64 \
+            -f All_in_one-src/Dockerfile.bililive --target fullstack \
+            --build-arg VITE_DEFAULT_SERVER=/live/api \
+            --build-arg VITE_FULLSTACK=true \
+            -t all-in-one-bililive:local \
+            src/biliLive-tools
+
+      - name: Build final image (arm64)
+        env:
+          DOCKER_BUILDKIT: "1"
+        run: |
+          docker build --platform linux/arm64 \
+            -f Dockerfile.addon \
+            -t "${IMAGE}:latest" \
+            -t "${IMAGE}:sha-${GITHUB_SHA::7}" \
+            All_in_one-src
+
+      - name: Push to GHCR
+        run: |
+          docker push "${IMAGE}:latest"
+          docker push "${IMAGE}:sha-${GITHUB_SHA::7}"
+
+      - name: Summary
+        run: |
+          echo "已推送: ${IMAGE}:latest 与 ${IMAGE}:sha-${GITHUB_SHA::7} (linux/arm64)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "提示：首次需在 GitHub 仓库 Packages 设置里把该包可见性改为 public，NAS 才能免登录拉取。" >> $GITHUB_STEP_SUMMARY
