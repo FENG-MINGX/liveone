@@ -14,5 +14,8 @@ export default defineConfig({
     globalSetup: globalSetupPath,
     setupFiles: [setupFilesPath],
     globals: true,
+    // 交叉编译/模拟环境（如 CI 里 QEMU 跑 arm64）较慢，放宽超时
+    testTimeout: 120000,
+    hookTimeout: 120000,
   },
 });
